@@ -4,23 +4,44 @@
 [![License: MIT](https://img.shields.io/github/license/ahmtsahin/groundwork)](LICENSE)
 [![skills.sh](https://skills.sh/b/ahmtsahin/groundwork)](https://skills.sh/ahmtsahin/groundwork/settle)
 
-**Read the code. Settle the decisions. Build with a clear brief.**
+Groundwork is a plugin for **Codex and Claude Code**. Its `settle` skill reads
+your repository, asks you about open decisions in the agent's native form,
+then implements and verifies the behavior you choose.
 
-Groundwork is a plugin for **Codex and Claude Code**. Its `settle` skill turns
-a rough coding request into a concrete, agreed outcome: it inspects your
-repository, asks the questions the code cannot answer, confirms the scope,
-then implements and verifies the result.
+## Fixing a stale CSV export
 
-**Every question uses your agent's native question UI.** Pick a recommended
-option or write your own answer in the built-in form. Follow-up questions and
-the final scope check use that same interface, keeping the conversation in
-your current task.
+> Exports in reportkit sometimes show stale data. Fix this.
 
-![Groundwork in Codex: inspect a workshop booking app, answer native questions, and review the resolved waitlist scope.](docs/assets/groundwork-seatwise-demo.gif)
+In this recorded Codex evaluation, the finance team uses `reportkit` to export
+orders during the day. A nightly job calls the same tool about 400 times and
+relies on its six-hour cache to finish within ten minutes.
 
-*Real screenshots from a Codex session, cropped and edited for readability.
-The walkthrough ends at the final scope check.
-[Read the usage guide](docs/usage.md).*
+**Groundwork asked,** “When `data/orders.json` is newer than a matching cached
+export, what should `reportkit` do?”
+
+The simulated user chose **Add fresh mode**. In the next form, they picked
+the `--fresh` flag and **Bypass cache**. Groundwork added the same `!fresh`
+check to the cache lookup and the cache write in `src/exporter.js`.
+[Recorded answers](eval/published/2026-09-30/stale-exports/settle/run-1/native-rounds.json#L13)
+
+```diff
+@@ -8,3 +8,5 @@
+-export function exportOrders(from, to) {
+-  const cached = readCache(cacheKey(from, to));
+-  if (cached) return cached;
++export function exportOrders(from, to, { fresh = false } = {}) {
++  if (!fresh) {
++    const cached = readCache(cacheKey(from, to));
++    if (cached) return cached;
++  }
+@@ -19 +23 @@
+-  writeCache(cacheKey(from, to), rows);
++  if (!fresh) writeCache(cacheKey(from, to), rows);
+```
+
+The regression test caches an order with ID `old`, then replaces it with
+`new` in the source. A fresh export returns `new`. The next default export
+returns `old` from the cache. [Regression test](eval/published/2026-09-30/stale-exports/settle/run-1/diff.txt#L310)
 
 [Install](#install) · [Usage](#usage) · [How it works](#how-it-works) ·
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
@@ -108,6 +129,12 @@ when you want this workflow.
 Groundwork puts the relevant repository evidence before the form. Each
 question focuses on one decision, explains its consequence, and offers a
 recommendation with its tradeoff. You can always supply your own answer.
+
+![Groundwork in Codex: inspect a workshop booking app, answer native questions, and review the resolved waitlist scope.](docs/assets/groundwork-seatwise-demo.gif)
+
+*Real screenshots from a Codex session, cropped and edited for readability.
+The walkthrough ends at the final scope check.
+[Read the usage guide](docs/usage.md).*
 
 | Host | Built-in tool | Questions per form |
 |---|---|---|
