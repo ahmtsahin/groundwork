@@ -7,6 +7,34 @@ before 0.4.0 were private iterations and are not listed.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-07
+
+### Added
+
+- The bulk-rename evaluation now runs the resulting CLI on disposable files.
+  It checks filenames and contents after a mid-batch failure and verifies that
+  an occupied target keeps its original contents. Rejudging uses the recorded
+  results.
+
+### Changed
+
+- `settle` asks about outcomes the user can observe. For example, the user
+  chooses how long an export may wait for a busy source, and the agent picks
+  a retry schedule within that limit. Requirements already supplied carry
+  forward into the brief.
+- Decision records pair each critical promise with the check that exercised
+  it and the observed result. They identify any promise that still needs
+  verification.
+- The README opens with a recorded CSV export example showing how the user's
+  `--fresh` choice changed the code. [Read the example](https://github.com/ahmtsahin/groundwork/blob/v0.6.1/README.md#fixing-a-stale-csv-export).
+
+### Fixed
+
+- A missing, blank or duplicate answer now stops the affected simulation.
+  The final scope check requires an explicit reply before work can proceed.
+- Resuming an evaluation comparison now checks the rubric version so that
+  every round uses the same acceptance criteria.
+
 ## [0.6.0] - 2026-10-05
 
 ### Added
@@ -68,7 +96,8 @@ First public release.
   judge, plus text and no-skill baselines for both hosts.
 - README walkthrough built from real Codex screenshots.
 
-[Unreleased]: https://github.com/ahmtsahin/groundwork/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/ahmtsahin/groundwork/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/ahmtsahin/groundwork/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/ahmtsahin/groundwork/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ahmtsahin/groundwork/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ahmtsahin/groundwork/releases/tag/v0.4.0
