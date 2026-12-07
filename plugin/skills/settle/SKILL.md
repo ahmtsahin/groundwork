@@ -103,9 +103,11 @@ approach was wrong, return to this step and say why.
 
 ## What is worth asking
 
-Ask only what can change externally visible behavior, scope, data shape,
-security, compatibility, or architecture — and what the user, not the
-repository, is the authority on.
+Ask about the outcome the user owns. Describe what each option would change
+for a caller or operator. For example, if an export source is temporarily
+unavailable, ask how long the caller can wait for a result. Choose a retry
+count and interval within that budget. Ask about a mechanism when the user
+cares which one is used or it changes a separate observable requirement.
 
 Never spend a question on something a file, test, schema, lockfile, config, or
 safe read-only command answers. Settling a decision from repository evidence is
@@ -137,9 +139,9 @@ Work in rounds. A round asks what is answerable now. When the answers unlock
 further decisions, ask the next round. Keep going until nothing material is
 unsettled. Several rounds is the normal shape of this work.
 
-Rounds are cheap: answers return inside the same tool call, so another round
-costs the user no message and no turn. Never compress coupled decisions into one
-round by turning the options into packages.
+Before opening another form, check which choices the request, previous
+answers, and repository facts have already settled. Carry those choices
+forward. Ask dependent questions after the answer that makes them relevant.
 
 Every question carries:
 
@@ -266,14 +268,14 @@ what is recorded; what the user sees on failure, and what is left behind;
 whether an existing interface is extended or a new one opened. Every line ends
 in exactly one of three closures:
 
-- **user:** the question that settled it and the answer chosen;
+- **user:** the user's explicit requirement or the question and answer that settled it;
 - **repository:** the path, test, or constant that settles it;
 - **cannot arise:** the reason it cannot occur in this change.
 
-"I chose this behavior" is not a closure. A probe you settled yourself is an
-open decision: ask it before the confirmation, or show why it cannot arise. A
-line that reports current behavior is preserved closes nothing unless the
-preserved behavior is itself anchored.
+An engineering choice is yours once the user's requirement settles its
+observable effect. If it adds a tradeoff the user has not settled, ask about
+that tradeoff before confirmation. For behavior carried over from the
+repository, cite the evidence that establishes it.
 
 Two lines close only when they name both sides. The concurrent line names the
 operation in flight and the writer that can change its input while it runs: a
@@ -291,8 +293,8 @@ malformed, or stale. When the change meets more than one such pair, each pair
 gets its own line.
 
 The ledger is your check, not the user's reading. In the text before the
-confirmation call, show only the lines closed by **user**, as probe, question,
-and answer. Lines closed by **repository** or **cannot arise** go to the
+confirmation call, show each **user** decision with the words that settled it.
+Lines closed by **repository** or **cannot arise** go to the
 decision record with their anchors, not to the user. Do not call the
 confirmation while any line lacks a closure; a line you cannot close is the
 next question, not a note.
@@ -300,12 +302,11 @@ next question, not a note.
 When you believe the frontier is empty, do not start implementing. Put the
 resolved contract to the user as one final round through the same tool: state
 the outcome, the chosen behavior, what is excluded, and the check that will
-prove it, and ask whether anything is missing or wrong. Offer that as a
-question with real options, not as an announcement. Because answers return
-inside the same tool call, this confirmation costs the user no message and no
-turn.
+prove it, and ask whether anything is missing or wrong. Offer options to
+accept the brief or revise it.
 
-Only after that confirmation, implement.
+Implement after the user explicitly accepts the current brief. If they request a
+change, revise the affected decisions and confirm the updated brief.
 
 State the resolved contract first in a few lines: the outcome, the chosen
 behavior and interfaces, what is explicitly excluded, and the check that will
@@ -313,19 +314,20 @@ prove it. Then replay it against your ledger: exact numbers, negative
 requirements, compatibility promises, and acceptance signals all have to survive
 into the code.
 
-A change is surgical in what it touches, not in what it considered. Follow the
-existing architecture and naming, prefer direct code over an abstraction used
-once, touch only what the contract requires, add focused tests near the
-behavior, and run the checks. If validation fails, fix it before reporting.
-Never claim completion from code inspection when an executable check exists.
+Follow the existing architecture and limit edits to the confirmed contract.
+For each critical promise in the brief, run a check that observes that behavior.
+For a promise about partial failure, cause a failure partway through a disposable
+operation and compare the resulting state with the agreed outcome. Record the
+check and its observed result beside the promise. Fix failures and rerun the
+check. If a check cannot run, mark that promise unverified and record why.
 
-After the checks pass, write the decision record to
+After verification, write the decision record to
 `docs/decisions/YYYY-MM-DD-<topic>.md` in the repository, creating the
 directory when it is missing. The record holds, in this order: the request as
 understood; the declared path and, on the architectural path, its marker and the
 approach chosen; every question asked with the answer chosen; the full ledger
 with its closures, including the repository and cannot-arise lines the user
-never saw; the resolved contract and the check that proved it.
+never saw; the resolved contract and the verification evidence for its critical promises.
 It is a copy of what the conversation already settled, not a new analysis. The
 record is written on the bounded and architectural paths only; a spike keeps
 nothing.

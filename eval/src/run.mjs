@@ -9,6 +9,7 @@ import {
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { checkBulkRename, unverifiedBulkRename } from "../scenarios/bulk-rename/acceptance.mjs";
 import { listClaudeClis, resolveClaudeCli } from "./claude-cli.mjs";
 import { runClaudeArm } from "./claude-runner.mjs";
 import {
@@ -203,7 +204,13 @@ async function runArm({ arm, scenario, model, judgeModel, config, resultsDir, ru
     const after = snapshotWorkspace(workspace);
     const diffText = describeDiff(diffWorkspace(before, after));
     const nativeRounds = run.nativeRounds ?? [];
+    if (scenario.id === "bulk-rename") {
+      run.acceptanceChecks = run.aborted
+        ? unverifiedBulkRename("The agent run was aborted.")
+        : checkBulkRename(workspace);
+    }
 
+    writeFileSync(path.join(logDir, "run.json"), JSON.stringify(run, null, 2), "utf8");
     writeFileSync(path.join(logDir, "diff.txt"), diffText, "utf8");
     writeFileSync(
       path.join(logDir, "native-rounds.json"),
@@ -222,7 +229,6 @@ async function runArm({ arm, scenario, model, judgeModel, config, resultsDir, ru
     judge.rubricMaterialCount = scenario.rubric.materialDecisions.length;
 
     writeFileSync(path.join(logDir, "judge.json"), JSON.stringify(judge, null, 2), "utf8");
-    writeFileSync(path.join(logDir, "run.json"), JSON.stringify(run, null, 2), "utf8");
 
     return scoreRun({
       arm,
@@ -378,6 +384,9 @@ async function rejudge(argv) {
       }
 
       const run = JSON.parse(readFileSync(path.join(armDir, "run.json"), "utf8"));
+      if (scenario.id === "bulk-rename" && !run.acceptanceChecks) {
+        run.acceptanceChecks = unverifiedBulkRename("This recording predates the executable checks.");
+      }
       const nativeRounds = JSON.parse(readFileSync(nativeRoundsPath, "utf8"));
       const diffText = readFileSync(path.join(armDir, "diff.txt"), "utf8");
 
@@ -400,6 +409,10 @@ async function rejudge(argv) {
         instructionChars: arm.chars,
         rubric: scenario.rubric
       });
+      const perRunScore = path.join(armDir, "score.json");
+      if (existsSync(perRunScore)) {
+        writeFileSync(perRunScore, JSON.stringify(score, null, 2), "utf8");
+      }
       scores.push(score);
       byArm[arm.id].push(score);
     }

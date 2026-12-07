@@ -25,16 +25,36 @@ const questions = [
   }
 ];
 
-test("native answers are ordered by the questions and fall back deterministically", () => {
+test("native answers keep explicit choices and free text in question order", () => {
   const normalized = normalizeNativeAnswers(questions, [
     { questionId: "expiry", answer: "Never" },
-    { questionId: "unknown", answer: "ignored" }
+    { questionId: "unknown", answer: "ignored" },
+    { questionId: "storage", answer: "  Use local files  " }
   ]);
 
   assert.deepEqual(normalized, [
-    { questionId: "storage", answer: "Database (Recommended)" },
+    { questionId: "storage", answer: "Use local files" },
     { questionId: "expiry", answer: "Never" }
   ]);
+});
+
+test("confirmation requires one explicit reply even when approval is recommended", () => {
+  const confirmation = [{ id: "confirm", options: [{ label: "Implement it (Recommended)" }] }];
+  for (const answers of [
+    [],
+    [{ questionId: "other", answer: "Implement it (Recommended)" }],
+    [{ questionId: "confirm", answer: " " }],
+    [{ questionId: "confirm", answer: null }],
+    [{ questionId: "confirm", answer: "Implement it" }, { questionId: "confirm", answer: "Revise" }]
+  ]) {
+    assert.throws(() => normalizeNativeAnswers(confirmation, answers), /explicit answer for "confirm"/);
+  }
+  const revise = [{ questionId: "confirm", answer: "Revise the brief" }];
+  assert.deepEqual(normalizeNativeAnswers(confirmation, revise), revise);
+  assert.throws(() => normalizeNativeAnswers([...confirmation, ...confirmation], revise), /unique ID/);
+  assert.throws(() => normalizeNativeAnswers(questions, [
+    { questionId: "storage", answer: "Memory" }
+  ]), /explicit answer for "expiry"/);
 });
 
 test("native app-server responses map each id to its answer array", () => {

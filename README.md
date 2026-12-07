@@ -130,6 +130,12 @@ Groundwork puts the relevant repository evidence before the form. Each
 question focuses on one decision, explains its consequence, and offers a
 recommendation with its tradeoff. You can always supply your own answer.
 
+For example, when an export can retry a failed read, Groundwork can ask
+“How long may Finance wait when the live order source is busy?” The agent
+uses that limit to choose the retry count and spacing. If you already
+specified a deadline or an exact retry policy, it carries that requirement
+into the brief.
+
 ![Groundwork in Codex: inspect a workshop booking app, answer native questions, and review the resolved waitlist scope.](docs/assets/groundwork-seatwise-demo.gif)
 
 *Real screenshots from a Codex session, cropped and edited for readability.
@@ -161,8 +167,11 @@ does not authorize a choice on your behalf.
    behavior, state, compatibility, trust, failure, and recovery.
 4. **Confirm the brief.** Review what will change and the check that will
    demonstrate it. Correct the scope before implementation starts.
-5. **Implement and verify.** Make focused changes, run relevant checks,
-   and save the decisions in `docs/decisions/YYYY-MM-DD-<topic>.md`.
+5. **Implement and verify.** The decision record pairs each critical promise
+   with the check that exercised it and the observed result. For example, a
+   batch rename that promises rollback needs a check of filenames and contents
+   after a failure partway through the batch. The record identifies any promise
+   that still needs verification in `docs/decisions/YYYY-MM-DD-<topic>.md`.
 
 Later invocations read relevant decision records so settled choices need not
 be asked again unless the code has changed. In Plan mode, the skill produces
@@ -185,17 +194,23 @@ the repository's language.
 
 ## Measurements
 
-On two bounded repository tasks, run five times each with `gpt-5.6-sol` as
-the agent, the simulated user, and the judge, Codex with no skill asked no
-questions in 10 of 10 runs and settled one of the eight or nine material
-decisions by itself. `settle` settled a median 0.89 and 0.75 of those
-decisions in four native forms per task, and every question it asked cited a
-specific repository fact. grilling (mattpocock/skills) reached 1.0 and 0.63
-with 1.6 to 2 times the questions and about 40% more tokens; brainstorming
-(obra/superpowers 6.4.2) reached 0.78 and 0.63 with one or two questions. No
+The September 2026 comparison ran two bounded repository tasks five times each
+with `gpt-5.6-sol` as the agent, the simulated user, and the judge. Codex with
+no skill asked no questions in 10 of 10 runs and settled one of the eight or
+nine material decisions by itself. With `settle`, the medians were eight of
+nine decisions for stale exports and six of eight for bulk rename, with four
+native forms per task. The median share of questions citing a repository
+fact was 100% on each task. grilling (mattpocock/skills) settled 100% and
+63% of the decisions with 1.6 to 2 times the questions and about 40% more
+tokens. brainstorming (obra/superpowers 6.4.2) settled 78% and 63% with one or two questions. No
 skill, this one included, made the resulting code meet the harder task's
 safety guarantees reliably. Method, tables, and limitations are in
 [eval/RESULTS.md](eval/RESULTS.md).
+
+Current evaluations require an explicit simulated answer to every native form
+question, including scope confirmation. The bulk-rename evaluation also runs
+the resulting CLI against a partial failure and an occupied target before
+crediting those guarantees. [Evaluation guide](eval/README.md#results-and-scoring)
 
 ## Development
 

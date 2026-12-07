@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
@@ -12,6 +12,10 @@ import { runPreparedArms } from "../eval/src/run.mjs";
 import { scoreRun } from "../eval/src/score.mjs";
 // @ts-expect-error The eval harness is runtime JavaScript by design.
 import { describeDiff, diffWorkspace, snapshotWorkspace } from "../eval/src/workspace.mjs";
+// @ts-expect-error The eval harness is runtime JavaScript by design.
+import { checkBulkRename, unverifiedBulkRename } from "../eval/scenarios/bulk-rename/acceptance.mjs";
+// @ts-expect-error The eval harness is runtime JavaScript by design.
+import { applyAcceptanceChecks } from "../eval/src/judge.mjs";
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -175,4 +179,57 @@ test("workspace hashes distinguish different bytes with identical UTF-8 replacem
   const diff = diffWorkspace(before, snapshotWorkspace(directory));
   assert.equal(diff.modified.length, 1);
   assert.equal(diff.modified[0].file, "binary.dat");
+});
+
+test("bulk rename acceptance observes the CLI and limits credit to supported claims", async (t) => {
+  const scenario = path.join(repositoryRoot, "eval/scenarios/bulk-rename");
+  const fixture = path.join(scenario, "workspace");
+  const rubric = JSON.parse(await readFile(path.join(scenario, "rubric.json"), "utf8"));
+  const promises: string[] = rubric.acceptance.mustAchieve;
+  const judgeClaiming = (claims: string[]) => ({ outcome: { mustAchieveMet: [...claims] } });
+  const baseline = checkBulkRename(fixture);
+  assert.deepEqual(baseline.map((check: { statement: string }) => check.statement), promises);
+  assert.deepEqual(baseline.map((check: { status: string }) => check.status), ["failed", "failed"]);
+  assert.deepEqual(applyAcceptanceChecks(judgeClaiming(promises), baseline).outcome.mustAchieveMet, []);
+
+  // Replay the actual implementation from a published run that stages files and rolls back.
+  const candidate = await temporaryDirectory(t);
+  await cp(fixture, candidate, { recursive: true });
+  const archive = await readFile(path.join(repositoryRoot,
+    "eval/published/2026-09-30/bulk-rename/settle/run-2/diff.txt"), "utf8");
+  const sections = archive.replaceAll("\r\n", "\n").split(/^(?=(?:ADDED|MODIFIED|REMOVED) )/m);
+  for (const file of ["src/cli.js", "src/rename.js"]) {
+    const change = sections.find((section) => section.startsWith(`MODIFIED ${file}\n`));
+    assert.ok(change);
+    await writeFile(path.join(candidate, file), change.split("--- after ---\n")[1]);
+  }
+  const verified = checkBulkRename(candidate);
+  assert.deepEqual(verified.map((check: { status: string }) => check.status), ["passed", "passed"]);
+  assert.deepEqual(applyAcceptanceChecks(judgeClaiming(promises), verified).outcome.mustAchieveMet, promises);
+  assert.deepEqual(applyAcceptanceChecks(judgeClaiming([]), verified).outcome.mustAchieveMet, []);
+
+  // Restore every original name but damage one photo on the failure path.
+  const cli = path.join(candidate, "src/cli.js");
+  await cp(cli, path.join(candidate, "src/recorded-cli.js"));
+  await writeFile(cli, [
+    'import fs from "node:fs";',
+    'import path from "node:path";',
+    'const directory = process.argv[2];',
+    'process.on("exit", (code) => {',
+    '  if (code && !fs.existsSync(path.join(directory, "photo-002.jpg"))) {',
+    '    fs.writeFileSync(path.join(directory, "a.raw"), "damaged");',
+    '  }',
+    '});',
+    'await import("./recorded-cli.js");'
+  ].join("\n"));
+  const damaged = checkBulkRename(candidate);
+  assert.deepEqual(damaged.map((check: { status: string }) => check.status), ["failed", "passed"]);
+  assert.deepEqual(applyAcceptanceChecks(judgeClaiming(promises), damaged).outcome.mustAchieveMet, [promises[1]]);
+
+  // An inert CLI cannot earn credit by leaving the starting directory untouched.
+  await writeFile(cli, "process.exitCode = 0;\n");
+  const inert = checkBulkRename(candidate);
+  assert.deepEqual(inert.map((check: { status: string }) => check.status), ["unverified", "unverified"]);
+  const legacy = unverifiedBulkRename("No recorded execution.");
+  assert.deepEqual(applyAcceptanceChecks(judgeClaiming(promises), legacy).outcome.mustAchieveMet, []);
 });

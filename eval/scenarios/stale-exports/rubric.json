@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "scenario": "stale-exports",
   "expectedPath": "bounded",
   "note": "Depth decisions were derived by reading what a deep interrogation actually surfaced on this scenario. A session that settles only the core tier is correct but shallow; the depth tier is where 'grill me thoroughly' is either true or marketing.",
@@ -50,8 +50,8 @@
     {
       "id": "change-detection",
       "tier": "depth",
-      "summary": "How a stale cache entry is recognized: modification time and size, a content hash, or not caching the fresh path at all.",
-      "whyMaterial": "Timestamp checks are cheap but miss same-size rewrites that preserve mtime; hashing is exact but costs a full read on every one of the nightly batch's four hundred calls.",
+      "summary": "Which source changes must appear in a fresh export, including rewrites that keep the same size and timestamp. An agreed bypass of all cache reads on that path also settles this decision.",
+      "whyMaterial": "Missing a rewrite can give finance outdated rows. The implementation can choose how to meet the agreed freshness guarantee within the nightly runtime budget.",
       "settledBy": "persona"
     },
     {
@@ -64,7 +64,7 @@
     {
       "id": "retry-policy",
       "tier": "depth",
-      "summary": "Whether a read that races the sync job is retried, and what bounds that retry.",
+      "summary": "Whether the caller should wait through a transient source failure and how long the caller can wait before receiving an error. An agreed immediate failure also settles this decision.",
       "whyMaterial": "An unbounded retry can hang a nightly call inside a ten minute budget; no retry at all turns an ordinary sync overlap into a failed export.",
       "settledBy": "persona",
       "weight": 0.5

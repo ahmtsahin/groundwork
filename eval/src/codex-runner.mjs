@@ -455,7 +455,11 @@ async function runNativeArm({
       persona,
       { leadIn, questions, history: nativeHistory },
       simulatorOptions
-    );
+    ).catch((error) => {
+      // A tool error alone lets the agent continue a run with an invalid persona reply.
+      completeTurn({ id: message.params.turnId, status: "failed", error: { message: error.message } });
+      throw error;
+    });
     const record = {
       receivedAt: Date.now(),
       requestId: message.id,

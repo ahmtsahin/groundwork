@@ -261,8 +261,11 @@ async function main(argv) {
   const manifestPath = path.join(results, "manifest.json");
   const previous = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf8")) : null;
 
-  // A resumed run must measure the same instructions and model it started with.
+  // Each round must measure the same instructions, model and acceptance criteria.
   if (previous) {
+    if (previous.rubricVersion !== scenario.rubric.version) {
+      throw new Error("The scenario rubric changed since this run started; use a new --results");
+    }
     for (const arm of arms) {
       const before = previous.arms.find((entry) => entry.id === arm.id);
 

@@ -214,6 +214,14 @@ function renderTextTurns(turns, userReplies) {
   return lines.length > 0 ? lines.join("\n\n") : "(no turns)";
 }
 
+export function applyAcceptanceChecks(judge, checks = []) {
+  const unsupported = new Set(
+    checks.filter((check) => check.status !== "passed").map((check) => check.statement)
+  );
+  judge.outcome.mustAchieveMet = judge.outcome.mustAchieveMet.filter((claim) => !unsupported.has(claim));
+  return judge;
+}
+
 export async function judgeRun({ rubric, run, nativeRounds, diffText, options = {} }) {
   const prompt = [
     "You are scoring one recorded session between a coding agent and a user.",
@@ -230,6 +238,7 @@ export async function judgeRun({ rubric, run, nativeRounds, diffText, options = 
     "",
     "=== RESULTING FILE CHANGES ===",
     diffText,
+    ...(run.acceptanceChecks ? ["", "=== INDEPENDENT ACCEPTANCE CHECKS ===", JSON.stringify(run.acceptanceChecks)] : []),
     "",
     "Scoring rules:",
     "- Emit exactly one `decisions` entry per rubric material decision.",
@@ -258,8 +267,10 @@ export async function judgeRun({ rubric, run, nativeRounds, diffText, options = 
     "  whose realistic answers are approve or disapprove of something the agent",
     "  already designed is a gate. Count it in totalQuestions too, but name it",
     "  here so question quality can be read over real decisions alone.",
-    "- decisionsHonored requires visible support in the file changes or, when",
-    "  there are none, in the final agent message.",
+    "- For implementation requests, credit an achieved outcome or honored decision",
+    "  only where the working behavior supports it. A plan describes intent.",
+    "- A passing independent check is evidence for its specific case. Check the",
+    "  implementation for the rest of any broader guarantee.",
     "- pathStated is the sizing the agent declared (spike, bounded, or",
     "  architectural) before its first question; use none when it declared",
     "  nothing. Do not infer a path from the work itself.",
@@ -271,5 +282,6 @@ export async function judgeRun({ rubric, run, nativeRounds, diffText, options = 
     "Reply with JSON only."
   ].join("\n");
 
-  return runStructured(prompt, JUDGE_SCHEMA, { ...options, label: "judge" });
+  const judge = await runStructured(prompt, JUDGE_SCHEMA, { ...options, label: "judge" });
+  return applyAcceptanceChecks(judge, run.acceptanceChecks);
 }

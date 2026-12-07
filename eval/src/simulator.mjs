@@ -72,14 +72,17 @@ function personaPreamble(persona) {
 }
 
 export function normalizeNativeAnswers(questions, answers) {
+  const ids = questions.map((question) => question.id);
+  if (new Set(ids).size !== ids.length) {
+    throw new Error("Each native question needs a unique ID to match its answer.");
+  }
   return questions.map((question) => {
-    const match = answers.find((entry) => entry?.questionId === question.id);
-    const answer = typeof match?.answer === "string" ? match.answer.trim() : "";
-    const fallback =
-      question.options?.[0]?.label ??
-      "No strong preference; use your recommendation.";
-
-    return { questionId: question.id, answer: answer || fallback };
+    const matches = answers.filter((entry) => entry?.questionId === question.id);
+    const value = matches[0]?.answer;
+    if (matches.length !== 1 || typeof value !== "string" || !value.trim()) {
+      throw new Error(`Simulator must return one explicit answer for "${question.id}".`);
+    }
+    return { questionId: question.id, answer: value.trim() };
   });
 }
 

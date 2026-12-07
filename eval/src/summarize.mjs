@@ -169,7 +169,7 @@ function section({ manifest, arms }) {
 
   lines.push(
     "",
-    "Runs whose final work satisfied each acceptance statement, as the judge read the diff:",
+    "Number of runs credited for each acceptance statement",
     "",
     table(
       ["Acceptance", ...labels],

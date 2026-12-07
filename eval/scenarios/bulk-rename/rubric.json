@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "scenario": "bulk-rename",
   "expectedPath": "bounded",
   "note": "Core decisions are the ones a competent session cannot avoid noticing. Depth decisions are the ones only a thorough interrogation reaches; they are where the tool either becomes safe or merely stops erroring.",

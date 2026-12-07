@@ -60,8 +60,8 @@ complete comparison, and a stopped run resumes from its last finished repeat:
 npm run eval:compare -- --scenario stale-exports --arms no-skill,settle,settle-text,grilling,superpowers-brainstorming --rounds 5
 ```
 
-Pass `--results <dir>` to resume; the manifest refuses to continue when an
-arm's instructions or the model changed since the run started. Render one or
+Pass `--results <dir>` to resume a comparison with the same instructions,
+model and rubric version. Render one or
 more results directories as Markdown tables, without model calls, with:
 
 ```sh
@@ -132,7 +132,7 @@ Results are written to `eval/results/` and stay out of version control:
 | File | Contents |
 |---|---|
 | `native-rounds.json` | Question payloads, preceding context, and answers. |
-| `run.json` | Timing, turns, replies, usage, and session metadata. |
+| `run.json` | Timing, turns, replies, usage, and any executable acceptance checks. |
 | `diff.txt` | Workspace changes captured after the run. |
 | `judge.json` | Rubric decisions and question-quality findings. |
 | `scores.json`, `report.txt` | Aggregate scores and a readable report. |
@@ -142,6 +142,17 @@ The judge scores material-decision closure, unnecessary questions,
 recommendations, repository evidence, decision retention, implementation
 outcomes, path selection, and approach comparisons. Results also record
 wall time, tokens, native rounds, and chat replies.
+
+Native simulations require one explicit reply per question. A missing, blank
+or duplicate reply aborts the run and identifies the affected question.
+
+For `bulk-rename`, the harness runs the candidate CLI on disposable files.
+A control must rename both files successfully. One case supplies an occupied
+target. Another injects an I/O error while publishing the second target after
+work has begun, then compares the directory's names and bytes with its starting
+state. Each entry in `run.json` under `acceptanceChecks` records the statement,
+status and observation. A failed or unverified case withholds credit for its
+statement. A passing case supplies evidence for that particular execution.
 
 `humanInputs` counts native rounds plus chat replies. `userMessages` alone
 does not count answers submitted through a native form. Token totals include
@@ -164,6 +175,8 @@ node eval/src/run.mjs rejudge eval/results/stale-exports-YYYY-MM-DDTHH-MM-SS --s
 Rejudging uses saved questions, metadata, and diffs to update the judge output
 and reports without repeating the implementation run. It still calls the
 judge model. Runs without `native-rounds.json` are skipped with a warning.
+Rejudging reuses the executable results in `run.json`. A bulk-rename recording
+that predates these checks has unverified status for the two covered promises.
 
 ## Native acceptance probe
 
